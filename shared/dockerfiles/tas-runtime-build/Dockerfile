@@ -74,6 +74,18 @@ RUN \
     zip \
     zlib1g-dev
 
+# arm64 cross toolchain (amd64 images only) used by garden-runc-release to
+# cross-compile the arm64 standalone gdn and all of its bundled assets.
+RUN \
+  if [ "${TARGETARCH}" = "amd64" ]; then \
+    export DEBIAN_FRONTEND=noninteractive && \
+    apt-get update -y && apt-get install --assume-yes --no-install-recommends \
+      gcc-aarch64-linux-gnu \
+      gperf \
+      libc6-dev-arm64-cross && \
+    rm -rf /var/lib/apt/lists/*; \
+  fi
+
 RUN pip install ansible
 
 # Helper script for GitHub API calls with error handling and rate limit tracking

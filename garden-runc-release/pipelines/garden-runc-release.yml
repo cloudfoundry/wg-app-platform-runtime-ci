@@ -1500,6 +1500,22 @@ jobs:
       image_repository: cloudfoundry/tas-runtime-build
       image_password: ((gcp-arp-artifact-registry-service-account-token))
       image_tag: ((.:image_tag))
+  # The arm64 gdn embeds its own arm64 assets (tar, iptables, runc, ...), which
+  # are cross-compiled on this amd64 worker. See TARGET_ARCH in
+  # garden-runc-release/helpers/build-binaries.bash.
+  - task: build-binaries-with-musl-arm64
+    file: ci/shared/tasks/build-binaries/linux.yml
+    output_mapping:
+      built-binaries: built-binaries-arm64
+    params:
+      DEFAULT_PARAMS: "ci/garden-runc-release/default-params/build-binaries/linux.yml"
+      ENVS: |
+        WITH_MUSL=true
+        TARGET_ARCH=arm64
+    vars:
+      image_repository: cloudfoundry/tas-runtime-build
+      image_password: ((gcp-arp-artifact-registry-service-account-token))
+      image_tag: ((.:image_tag))
   - task: release-standalone-gdn
     file: ci/shared/tasks/run-bin-release-binaries/linux.yml
     image: image
@@ -1509,6 +1525,18 @@ jobs:
         linux
       ARCH: |
         amd64
+  - task: release-standalone-gdn-arm64
+    file: ci/shared/tasks/run-bin-release-binaries/linux.yml
+    image: image
+    input_mapping:
+      built-binaries: built-binaries-arm64
+    output_mapping:
+      released-binaries: released-binaries-arm64
+    params:
+      DIR: src/code.cloudfoundry.org/guardian
+      OS: |
+        linux
+      ARCH: |
         arm64
   - task: run-gats
     file: ci/shared/tasks/run-bin-test/linux.yml
@@ -1537,7 +1565,7 @@ jobs:
       file: released-binaries/gdn-linux-amd64
   - put: artifacts-bucket-gdn-arm64
     params:
-      file: released-binaries/gdn-linux-arm64
+      file: released-binaries-arm64/gdn-linux-arm64
 
 - name: run-gatsw
   serial: true
