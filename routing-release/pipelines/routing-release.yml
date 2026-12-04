@@ -237,13 +237,6 @@ resources:
     branch: release-candidate
     uri: https://github.com/cloudfoundry/cf-acceptance-tests
 
-#! STEMCELLS
-- name: gcp-stemcell-bionic
-  type: bosh-io-stemcell
-  icon: tag-outline
-  source:
-    name: bosh-google-kvm-ubuntu-bionic-go_agent
-
 #! TIMERS
 - name: weekly
   type: time
@@ -1292,7 +1285,6 @@ jobs:
     - get: cf-deployment-concourse-tasks
     - get: cipher-test-release
       trigger: true
-    - get: gcp-stemcell-bionic
   - try: &delete-cipher-deployment
       do:
         - task: bosh-deld
