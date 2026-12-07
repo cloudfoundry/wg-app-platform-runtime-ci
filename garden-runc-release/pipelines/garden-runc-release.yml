@@ -1500,9 +1500,9 @@ jobs:
       image_repository: cloudfoundry/tas-runtime-build
       image_password: ((gcp-arp-artifact-registry-service-account-token))
       image_tag: ((.:image_tag))
-  # The arm64 gdn embeds its own arm64 assets (tar, iptables, runc, ...), which
-  # are cross-compiled on this amd64 worker. See TARGET_ARCH in
-  # garden-runc-release/helpers/build-binaries.bash.
+  #! The arm64 gdn embeds its own arm64 assets (tar, iptables, runc, ...), which
+  #! are cross-compiled on this amd64 worker. See TARGET_ARCH in
+  #! garden-runc-release/helpers/build-binaries.bash.
   - task: build-binaries-with-musl-arm64
     file: ci/shared/tasks/build-binaries/linux.yml
     output_mapping:

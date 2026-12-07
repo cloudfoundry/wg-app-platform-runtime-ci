@@ -200,6 +200,23 @@ function sync_package() {
       if ls ../../src/${package}/*.binpb >/dev/null 2>&1; then
         echo ${package} | sed -e 's/\(.*\)/  - \1\/*.binpb # gosub/g'
       fi
+      # Files pulled in via //go:embed (non-Go files that gosub does not list)
+      embed_sources=$(ls ../../src/${package}/*.go 2>/dev/null | grep -v '_test\.go$' || true)
+      if [[ -n "${embed_sources}" ]]; then
+        embed_patterns=$(grep -h '^[[:space:]]*//go:embed[[:space:]]' ${embed_sources} 2>/dev/null \
+          | sed -e 's|^[[:space:]]*//go:embed[[:space:]]*||' | tr -d '"`' | tr ' ' '\n' \
+          | sed -e 's/^all://' | grep -v '^$' | sort -u || true)
+        for embed_pattern in ${embed_patterns}; do
+          case "${embed_pattern}" in
+            *.go|*.s|*.h|*.c|*.binpb|Makefile) continue ;; # already emitted above
+          esac
+          if [ -d "../../src/${package}/${embed_pattern}" ]; then
+            echo "  - ${package}/${embed_pattern}/* # gosub"
+          else
+            echo "  - ${package}/${embed_pattern} # gosub"
+          fi
+        done
+      fi
     done
   } > $spec.new
 
