@@ -275,6 +275,7 @@ RUN go install github.com/stephendotcarter/unpack@latest
 RUN go install github.com/geofffranks/gosub@2b4e807
 RUN go install github.com/cloudfoundry/uptimer@latest
 RUN go install github.com/pivotal-cf/kiln@latest
+RUN go install golang.org/x/vuln/cmd/govulncheck@latest
 
 #    staticcheck
 # Diagnostic: capture the raw GitHub API response for this call so we can see
