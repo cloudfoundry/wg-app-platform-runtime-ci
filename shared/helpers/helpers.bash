@@ -51,6 +51,62 @@ function verify_staticcheck(){
     popd >/dev/null
 }
 
+# Fails only when a vulnerability in a module dependency has a fixed version
+# available (i.e. it can be fixed by bumping). Stdlib findings (fixed by a
+# toolchain/image bump) and findings with no available fix are reported in the
+# build output but do not fail the build.
+#
+# Source mode (default) only considers vulnerable symbols reachable from the
+# code. govulncheck cannot currently type-check the go1.27 stdlib in source
+# mode, so on a load failure we fall back to a module-level scan, which has no
+# reachability data and therefore gates on every fixable module finding.
+function verify_govulncheck(){
+    local dir="${1:-$PWD}"
+    pushd "${dir}" >/dev/null
+
+    local json_out err_out mode="source"
+    json_out=$(mktemp)
+    err_out=$(mktemp)
+    # In json mode govulncheck exits 0 when it finds vulnerabilities; any
+    # non-zero exit means the scan itself failed, which must not pass silently.
+    if ! govulncheck -format json ./... > "${json_out}" 2> "${err_out}"; then
+        echo "govulncheck source scan failed, falling back to module scan (no reachability analysis):"
+        head -5 "${err_out}"
+        mode="module"
+        if ! govulncheck -scan module -format json > "${json_out}" 2> "${err_out}"; then
+            cat "${err_out}"
+            echo "govulncheck failed to run"
+            rm -f "${json_out}" "${err_out}"
+            exit 1
+        fi
+    fi
+    rm -f "${err_out}"
+
+    echo "=== govulncheck report (${mode} mode, informational) ==="
+    if [[ "${mode}" == "source" ]]; then
+        govulncheck ./... || true
+    else
+        govulncheck -scan module || true
+    fi
+
+    local fixable
+    fixable=$(jq -rs --arg mode "${mode}" '[.[] | select(.finding != null) | .finding
+        | select((.fixed_version // "") != "")
+        | select($mode == "module" or .trace[0].function != null)
+        | select(.trace[0].module != "stdlib")
+        | "\(.osv) \(.trace[0].module) -> go get \(.trace[0].module)@\(.fixed_version)"]
+        | unique[]' "${json_out}")
+    rm -f "${json_out}"
+
+    if [[ -n "${fixable}" ]]; then
+        echo "=== Vulnerabilities with an available fix (${mode} mode) ==="
+        echo "${fixable}"
+        exit 1
+    fi
+
+    popd >/dev/null
+}
+
 function verify_gosec(){
     local dir="${1:-$PWD}"
     pushd "${dir}" >/dev/null

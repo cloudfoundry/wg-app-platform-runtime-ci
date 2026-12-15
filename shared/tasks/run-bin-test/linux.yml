@@ -46,5 +46,6 @@ params:
     verify_gofmt repo/$DIR
     verify_govet repo/$DIR
     verify_staticcheck repo/$DIR
+    verify_govulncheck repo/$DIR
 run:
   path: ci/shared/tasks/run-bin-test/task.bash
