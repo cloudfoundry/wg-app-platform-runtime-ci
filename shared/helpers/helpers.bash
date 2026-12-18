@@ -60,8 +60,37 @@ function verify_staticcheck(){
 # code. govulncheck cannot currently type-check the go1.27 stdlib in source
 # mode, so on a load failure we fall back to a module-level scan, which has no
 # reachability data and therefore gates on every fixable module finding.
+function ensure_govulncheck(){
+    command -v govulncheck >/dev/null 2>&1 && return 0
+
+    # The binary may be installed but missing from PATH.
+    local gobin
+    gobin="$(go env GOBIN 2>/dev/null)"
+    [[ -z "${gobin}" ]] && gobin="$(go env GOPATH 2>/dev/null)/bin"
+    if [[ -x "${gobin}/govulncheck" ]]; then
+        export PATH="${PATH}:${gobin}"
+        return 0
+    fi
+
+    # Older images don't ship it; try to install it on the fly.
+    echo "govulncheck not found; attempting 'go install golang.org/x/vuln/cmd/govulncheck@latest'"
+    if GOBIN="${gobin}" go install golang.org/x/vuln/cmd/govulncheck@latest \
+        && [[ -x "${gobin}/govulncheck" ]]; then
+        export PATH="${PATH}:${gobin}"
+        return 0
+    fi
+    return 1
+}
+
 function verify_govulncheck(){
     local dir="${1:-$PWD}"
+
+    if ! ensure_govulncheck; then
+        echo "WARNING: govulncheck is unavailable (not in image and could not be installed); SKIPPING vulnerability scan."
+        echo "WARNING: rebuild/update the tas-runtime-build image to restore this check."
+        return 0
+    fi
+
     pushd "${dir}" >/dev/null
 
     local json_out err_out mode="source"
